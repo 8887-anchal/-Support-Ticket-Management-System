@@ -1,13 +1,21 @@
 services:
+  frontend:
+    build:
+      context: ../ticket-frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8081/api}
+    ports:
+      - '4000:80'
+
   mysql:
     image: 'mysql:8.4'
     environment:
-      MYSQL_DATABASE: tickets
-      MYSQL_USER: ticket_app
-      MYSQL_PASSWORD: ticket_local_password
-      MYSQL_ROOT_PASSWORD: root_local_password
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-tickets}
+      MYSQL_USER: ${DATABASE_USERNAME:-ticket_app}
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in the environment}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the environment}
     ports:
-      - '3308:3306'
+      - '127.0.0.1:3308:3306'
     volumes:
       - ticket-mysql:/var/lib/mysql
     healthcheck:

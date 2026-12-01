@@ -8,6 +8,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import com.Support.Ticket.Management.System.Entity.AppUser;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,12 +31,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
+            String token = header.substring(7).trim();
             try {
-                String email = jwtService.extractEmail(header.substring(7));
-                UserDetails user = userDetailsService.loadUserByUsername(email);
-                var authentication = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                Claims claims = jwtService.parseAndValidateAccessToken(token);
+                String email = claims.getSubject();
+                Integer tokenVersion = claims.get("ver", Integer.class);
+                UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+                boolean versionMatches = !(userDetails instanceof AppUser appUser)
+                        || (tokenVersion != null && tokenVersion == appUser.getTokenVersion());
+                if (versionMatches && userDetails.isEnabled() && userDetails.isAccountNonLocked()) {
+                    var authentication = new UsernamePasswordAuthenticationToken(
+                            userDetails, null, userDetails.getAuthorities());
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                } else {
+                    SecurityContextHolder.clearContext();
+                }
             } catch (RuntimeException ignored) {
                 SecurityContextHolder.clearContext();
             }
